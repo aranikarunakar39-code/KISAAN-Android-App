@@ -1,0 +1,6 @@
+{
+  "name": "KISAAN",
+  "description": "Smart farming companion for Indian farmers with plant disease detection, weather, alerts, farm finance, crop tools, and AI farming assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,290 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidFarmerProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+             data.phone is string && data.phone.matches('^[6-9][0-9]{9}$') &&
+             data.state is string && data.state.size() >= 2 && data.state.size() <= 80 &&
+             data.district is string && data.district.size() >= 2 && data.district.size() <= 80 &&
+             data.languageCode in ['en', 'te', 'hi', 'ta', 'kn'] &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCropRecord(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             (!('variety' in data) || (data.variety is string && data.variety.size() <= 100)) &&
+             data.areaAcres is number && data.areaAcres > 0 && data.areaAcres <= 100000 &&
+             data.stage is string && data.stage.size() >= 1 && data.stage.size() <= 60 &&
+             data.plantedDate is string && data.plantedDate.size() <= 30 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFinanceRecord(data) {
+      return data.type in ['INCOME', 'EXPENSE'] &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             data.entryDate is string && data.entryDate.size() <= 30 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReminderRecord(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.triggerTimeMillis is int && data.triggerTimeMillis > 0 &&
+             data.completed is bool &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDiseaseScanRecord(data) {
+      return data.predictedLabel is string && data.predictedLabel.size() >= 1 && data.predictedLabel.size() <= 160 &&
+             data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 100 &&
+             data.conditionName is string && data.conditionName.size() >= 1 && data.conditionName.size() <= 120 &&
+             data.confidence is number && data.confidence >= 0 && data.confidence <= 1 &&
+             (!('topPredictions' in data) || (data.topPredictions is string && data.topPredictions.size() <= 600)) &&
+             (!('advice' in data) || (data.advice is string && data.advice.size() <= 1000)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Owner-only Farmer Profile (PII isolated to owner UID)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'phone', 'state', 'district', 'languageCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'phone', 'state', 'district', 'languageCode', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidFarmerProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidFarmerProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'state', 'district', 'languageCode', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /crops/{cropId} {
+        allow get: if isOwner(userId) && isValidId(cropId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(cropId) &&
+                         incoming().keys().hasAll(['name', 'areaAcres', 'stage', 'plantedDate', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'variety', 'areaAcres', 'stage', 'plantedDate', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidCropRecord(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(cropId) &&
+                         isValidCropRecord(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'variety', 'areaAcres', 'stage', 'plantedDate', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(cropId);
+      }
+
+      match /finance/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll(['type', 'category', 'title', 'amount', 'entryDate', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['type', 'category', 'title', 'amount', 'entryDate', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidFinanceRecord(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidFinanceRecord(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['type', 'category', 'title', 'amount', 'entryDate', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         incoming().keys().hasAll(['title', 'category', 'triggerTimeMillis', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'category', 'triggerTimeMillis', 'completed', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidReminderRecord(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         isValidReminderRecord(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'triggerTimeMillis', 'completed', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(reminderId);
+      }
+
+      match /scans/{scanId} {
+        allow get: if isOwner(userId) && isValidId(scanId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(scanId) &&
+                         incoming().keys().hasAll(['predictedLabel', 'cropName', 'conditionName', 'confidence', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['predictedLabel', 'cropName', 'conditionName', 'confidence', 'topPredictions', 'advice', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidDiseaseScanRecord(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(scanId) &&
+                         isValidDiseaseScanRecord(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['predictedLabel', 'cropName', 'conditionName', 'confidence', 'topPredictions', 'advice', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(scanId);
+      }
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    function hasValidOptionalGeo(data) {
+      return (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+             (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+             (('latitude' in data) == ('longitude' in data));
+    }
+
+    function isValidDiseaseReport(data) {
+      return data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128 &&
+             data.state is string && data.state.size() >= 2 && data.state.size() <= 80 &&
+             data.district is string && data.district.size() >= 2 && data.district.size() <= 80 &&
+             data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 100 &&
+             data.diseaseName is string && data.diseaseName.size() >= 1 && data.diseaseName.size() <= 120 &&
+             data.severity in ['LOW', 'MODERATE', 'HIGH'] &&
+             data.status in ['PENDING', 'VERIFIED', 'REJECTED'] &&
+             (!('affectedArea' in data) || (data.affectedArea is string && data.affectedArea.size() <= 120)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+             (!('photoThumbnailBase64' in data) || (data.photoThumbnailBase64 is string && data.photoThumbnailBase64.size() <= 95000)) &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+             hasValidOptionalGeo(data) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDiseaseAlert(data) {
+      return (!('sourceReportId' in data) || (data.sourceReportId is string && data.sourceReportId.size() <= 128)) &&
+             data.state is string && data.state.size() >= 2 && data.state.size() <= 80 &&
+             data.district is string && data.district.size() >= 2 && data.district.size() <= 80 &&
+             data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 100 &&
+             data.diseaseName is string && data.diseaseName.size() >= 1 && data.diseaseName.size() <= 120 &&
+             data.severity in ['LOW', 'MODERATE', 'HIGH'] &&
+             data.status in ['VERIFIED', 'RESOLVED'] &&
+             (!('affectedArea' in data) || (data.affectedArea is string && data.affectedArea.size() <= 120)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+             (!('symptoms' in data) || (data.symptoms is string && data.symptoms.size() <= 1000)) &&
+             (!('preventiveMeasures' in data) || (data.preventiveMeasures is string && data.preventiveMeasures.size() <= 1000)) &&
+             (!('photoThumbnailBase64' in data) || (data.photoThumbnailBase64 is string && data.photoThumbnailBase64.size() <= 95000)) &&
+             data.verifiedByUid is string && data.verifiedByUid.size() >= 1 && data.verifiedByUid.size() <= 128 &&
+             isValidTimestamp(data.verifiedAt) &&
+             hasValidOptionalGeo(data) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Server-managed admin role records (never writable from clients)
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) && isValidId(adminUid);
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // Unverified farmer disease reports (strictly private to reporter and authorized admins)
+    match /diseaseReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) &&
+                    (existing().reporterUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (isAdmin() || resource.data.reporterUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll(['reporterUid', 'state', 'district', 'cropName', 'diseaseName', 'severity', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['reporterUid', 'state', 'district', 'cropName', 'diseaseName', 'severity', 'affectedArea', 'description', 'latitude', 'longitude', 'photoThumbnailBase64', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+                       incoming().reporterUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       !('adminNote' in incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidDiseaseReport(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(reportId) &&
+                       isValidDiseaseReport(incoming()) &&
+                       incoming().reporterUid == existing().reporterUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['severity', 'affectedArea', 'description', 'status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isValidId(reportId) &&
+                       (isAdmin() || (isSignedIn() && existing().reporterUid == request.auth.uid && existing().status == 'PENDING'));
+    }
+
+    // Admin-verified public disease outbreak alerts (no farmer PII)
+    match /diseaseAlerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId);
+      allow list: if isSignedIn();
+
+      allow create: if isAdmin() &&
+                       isValidId(alertId) &&
+                       incoming().keys().hasAll(['state', 'district', 'cropName', 'diseaseName', 'severity', 'status', 'verifiedByUid', 'verifiedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['sourceReportId', 'state', 'district', 'cropName', 'diseaseName', 'severity', 'affectedArea', 'description', 'symptoms', 'preventiveMeasures', 'latitude', 'longitude', 'photoThumbnailBase64', 'status', 'verifiedByUid', 'verifiedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().verifiedByUid == request.auth.uid &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidDiseaseAlert(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(alertId) &&
+                       isValidDiseaseAlert(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().verifiedByUid == existing().verifiedByUid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['severity', 'affectedArea', 'description', 'symptoms', 'preventiveMeasures', 'status', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(alertId);
+    }
+  }
+}

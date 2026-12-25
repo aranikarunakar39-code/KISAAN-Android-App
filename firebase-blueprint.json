@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "FarmerProfile": {
+      "title": "FarmerProfile",
+      "description": "Private farmer profile backed up to Firestore under the authenticated Google user UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "fullName": { "type": "string", "description": "Farmer full name." },
+        "phone": { "type": "string", "description": "10-digit Indian phone number (PII, owner-only)." },
+        "state": { "type": "string", "description": "State or Union Territory." },
+        "district": { "type": "string", "description": "District name." },
+        "languageCode": { "type": "string", "enum": ["en", "te", "hi", "ta", "kn"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "fullName", "phone", "state", "district", "languageCode", "createdAt", "updatedAt"]
+    },
+    "CropRecord": {
+      "title": "CropRecord",
+      "description": "Farmer crop plot record synced from local SQLite.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "variety": { "type": "string" },
+        "areaAcres": { "type": "number" },
+        "stage": { "type": "string" },
+        "plantedDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["name", "areaAcres", "stage", "plantedDate", "createdAt", "updatedAt"]
+    },
+    "FinanceRecord": {
+      "title": "FinanceRecord",
+      "description": "Farm income or expense entry synced from local SQLite.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE"] },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "amount": { "type": "number" },
+        "entryDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["type", "category", "title", "amount", "entryDate", "createdAt", "updatedAt"]
+    },
+    "ReminderRecord": {
+      "title": "ReminderRecord",
+      "description": "Scheduled farm reminder synced from local SQLite.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "triggerTimeMillis": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "category", "triggerTimeMillis", "completed", "createdAt", "updatedAt"]
+    },
+    "DiseaseScanRecord": {
+      "title": "DiseaseScanRecord",
+      "description": "On-device LiteRT disease scan history backup.",
+      "type": "object",
+      "properties": {
+        "predictedLabel": { "type": "string" },
+        "cropName": { "type": "string" },
+        "conditionName": { "type": "string" },
+        "confidence": { "type": "number" },
+        "topPredictions": { "type": "string" },
+        "advice": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["predictedLabel", "cropName", "conditionName", "confidence", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Server-provisioned administrator role marker (read own only, client writes prohibited).",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["ADMIN"] },
+        "active": { "type": "boolean" }
+      },
+      "required": ["role", "active"]
+    },
+    "DiseaseReport": {
+      "title": "DiseaseReport",
+      "description": "Unverified farmer-submitted suspected disease report awaiting admin verification. Contains NO phone/email/name PII.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "description": "Firebase Auth UID of submitting farmer (private to reporter and admins)." },
+        "state": { "type": "string" },
+        "district": { "type": "string" },
+        "cropName": { "type": "string" },
+        "diseaseName": { "type": "string" },
+        "severity": { "type": "string", "enum": ["LOW", "MODERATE", "HIGH"] },
+        "affectedArea": { "type": "string" },
+        "description": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "photoThumbnailBase64": { "type": "string", "description": "Optional compressed JPEG thumbnail preview (<= 95KB base64)." },
+        "status": { "type": "string", "enum": ["PENDING", "VERIFIED", "REJECTED"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["reporterUid", "state", "district", "cropName", "diseaseName", "severity", "status", "createdAt", "updatedAt"]
+    },
+    "DiseaseAlert": {
+      "title": "DiseaseAlert",
+      "description": "Admin-verified public disease outbreak alert (contains NO farmer PII).",
+      "type": "object",
+      "properties": {
+        "sourceReportId": { "type": "string" },
+        "state": { "type": "string" },
+        "district": { "type": "string" },
+        "cropName": { "type": "string" },
+        "diseaseName": { "type": "string" },
+        "severity": { "type": "string", "enum": ["LOW", "MODERATE", "HIGH"] },
+        "affectedArea": { "type": "string" },
+        "description": { "type": "string" },
+        "symptoms": { "type": "string" },
+        "preventiveMeasures": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "photoThumbnailBase64": { "type": "string" },
+        "status": { "type": "string", "enum": ["VERIFIED", "RESOLVED"] },
+        "verifiedByUid": { "type": "string" },
+        "verifiedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["state", "district", "cropName", "diseaseName", "severity", "status", "verifiedByUid", "verifiedAt", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerProfile" },
+      "description": "Owner-only farmer profile backup (PII isolated to owner UID)."
+    },
+    "/users/{userId}/crops/{cropId}": {
+      "schema": { "$ref": "#/entities/CropRecord" },
+      "description": "Owner-only crop plots subcollection."
+    },
+    "/users/{userId}/finance/{entryId}": {
+      "schema": { "$ref": "#/entities/FinanceRecord" },
+      "description": "Owner-only farm finance ledger subcollection."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderRecord" },
+      "description": "Owner-only reminders subcollection."
+    },
+    "/users/{userId}/scans/{scanId}": {
+      "schema": { "$ref": "#/entities/DiseaseScanRecord" },
+      "description": "Owner-only LiteRT leaf scan history subcollection."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Server-managed administrator role records; clients cannot write."
+    },
+    "/diseaseReports/{reportId}": {
+      "schema": { "$ref": "#/entities/DiseaseReport" },
+      "description": "Unverified farmer disease reports visible only to the submitting farmer and authorized admins."
+    },
+    "/diseaseAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/DiseaseAlert" },
+      "description": "Publicly readable (authenticated) admin-verified disease outbreak alerts."
+    }
+  }
+}

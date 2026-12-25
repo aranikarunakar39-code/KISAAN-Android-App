@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- KISAAN Premium Mint Green Theme (Dark Mode) -->
+    <color name="mint_primary">#48B58A</color>
+    <color name="mint_primary_dark">#0B2B1F</color>
+    <color name="mint_primary_light">#62C99E</color>
+    <color name="mint_secondary">#59BA85</color>
+    <color name="mint_accent">#7DE3B8</color>
+    <color name="mint_soft">#1E3B2F</color>
+    <color name="mint_tint">#172B23</color>
+    <color name="mint_surface_variant">#1B3027</color>
+    <color name="mint_outline">#2E4E3F</color>
+    <color name="mint_divider">#253F33</color>
+
+    <!-- Surfaces & Neutrals -->
+    <color name="surface_bg">#0F1A15</color>
+    <color name="surface_card">#16241E</color>
+    <color name="surface_card_alt">#1C2D26</color>
+    <color name="text_primary">#E8F2ED</color>
+    <color name="text_secondary">#B1C3BA</color>
+    <color name="text_muted">#8DA197</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="scrim_dark">#CC060F0B</color>
+
+    <!-- Semantic Colors -->
+    <color name="emerald_success">#52C490</color>
+    <color name="emerald_success_bg">#183629</color>
+    <color name="amber_warning">#F0B44C</color>
+    <color name="amber_warning_bg">#332712</color>
+    <color name="coral_danger">#EF6B6B</color>
+    <color name="coral_danger_bg">#3B1C1C</color>
+
+    <!-- Unified aliases -->
+    <color name="sky_info">#48B58A</color>
+    <color name="sky_info_bg">#193328</color>
+    <color name="earth_gold">#68C18B</color>
+    <color name="earth_gold_bg">#1B3326</color>
+    <color name="lavender_ai">#56C298</color>
+    <color name="lavender_ai_bg">#1A352A</color>
+</resources>
